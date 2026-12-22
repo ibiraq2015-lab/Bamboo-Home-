@@ -51,11 +51,11 @@ const link=p=>location.origin+location.pathname+'?p='+encodeURIComponent(p.id);
 function photo(p,i){const b=atob(p.img.split(',')[1]);return new File([Uint8Array.from(b,c=>c.charCodeAt(0))],`product-${i+1}.jpg`,{type:'image/jpeg'})}
 function order(text,list){
  text+='\nصور المنتجات:\n'+list.map(link).join('\n');
- const files=list.filter(p=>p.img).map(photo);
- if(!files.length||!navigator.canShare?.({files}))return wa(text);
- open(el('p',{textContent:'لإرفاق الصورة: اضغط الزر الأول، ثم اختر واتساب ومحادثة المتجر '+(info.phone||'')}),
-  btn('إرسال الطلب مع الصورة',()=>navigator.share({files,text}).catch(x=>{if(x.name!=='AbortError')wa(text)}),'main'),
-  btn('إرسال مباشر للمتجر (رابط الصورة)',()=>wa(text)));
+ const files=list.filter(p=>p.img).map(photo),share=files.length&&navigator.canShare?.({files});
+ const first=!files.length?[el('p',{textContent:'لا توجد صورة لهذا المنتج.'})]
+  :share?[el('p',{textContent:'اختر واتساب ثم محادثة المتجر '+(info.phone||'')}),btn('إرسال الطلب مع الصورة',()=>navigator.share({files,text}).catch(x=>{if(x.name!=='AbortError')wa(text)}),'main')]
+  :[el('p',{textContent:'احفظ الصورة، ثم افتح المحادثة وأرفقها مع الطلب.'}),btn('حفظ الصورة',()=>files.forEach(f=>el('a',{href:URL.createObjectURL(f),download:f.name}).click()),'main')];
+ open(...first,btn('فتح محادثة المتجر',()=>wa(text)));
 }
 function addCart(p){const i=cart.find(x=>x.id===p.id);i?i.n++:cart.push({id:p.id,n:1});saveCart()}
 const actions=p=>p.out?[el('p',{textContent:'غير متوفر حالياً'})]:[btn('أضف إلى السلة',()=>addCart(p),'main'),btn('اطلب عبر واتساب',()=>order(`مرحباً، أريد طلب: ${p.name} بسعر ${money(p.price)}`,[p]))];
