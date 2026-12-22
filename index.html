@@ -19,6 +19,10 @@ dialog img{width:100%;border-radius:.4rem}form,.col{display:grid;gap:.6rem}label
 <p id="fail" role="alert" hidden></p>
 <div class="row"><input id="q" type="search" placeholder="ابحث عن منتج" aria-label="بحث"><select id="cat" aria-label="القسم"></select><select id="sort" aria-label="الترتيب"><option value="new">الأحدث</option><option value="low">السعر: من الأقل</option><option value="high">السعر: من الأعلى</option></select></div>
 <div id="grid"></div><button id="more" hidden>عرض المزيد</button><footer id="foot"></footer>
+<footer style="text-align:center">صُنع بأيدٍ عراقية
+<span dir="ltr">Made by Iraqi Hands</span>
+© 2026 إبراهيم مصطفى. جميع الحقوق محفوظة.
+<span dir="ltr">© 2026 Ibrahim Mustafa. All rights reserved.</span></footer>
 <dialog id="dlg"><div id="box" class="col"></div><p><button id="close">إغلاق</button></p></dialog>
 <script>setTimeout(()=>{if(!window.started){const f=document.getElementById('fail');f.textContent='تعذّر تحميل المتجر. تحقق من الإنترنت.';f.hidden=false}},8000)</script>
 <script type="module">
@@ -43,8 +47,18 @@ const open=(...kids)=>{$('#box').replaceChildren(...kids);if(!$('#dlg').open)$('
 const close=()=>$('#dlg').close();
 const fail=x=>alert('تعذّر إتمام العملية: '+(x.code||x.message));
 function wa(text){const n=(info.phone||'').replace(/\D/g,'').replace(/^0/,'964');if(!n)return alert('لم يُضف المتجر رقم واتساب بعد.');window.open(`https://wa.me/${n}?text=${encodeURIComponent(text)}`,'_blank')}
+const link=p=>location.origin+location.pathname+'?p='+encodeURIComponent(p.id);
+function photo(p,i){const b=atob(p.img.split(',')[1]);return new File([Uint8Array.from(b,c=>c.charCodeAt(0))],`product-${i+1}.jpg`,{type:'image/jpeg'})}
+function order(text,list){
+ text+='\nصور المنتجات:\n'+list.map(link).join('\n');
+ const files=list.filter(p=>p.img).map(photo);
+ if(!files.length||!navigator.canShare?.({files}))return wa(text);
+ open(el('p',{textContent:'لإرفاق الصورة: اضغط الزر الأول، ثم اختر واتساب ومحادثة المتجر '+(info.phone||'')}),
+  btn('إرسال الطلب مع الصورة',()=>navigator.share({files,text}).catch(x=>{if(x.name!=='AbortError')wa(text)}),'main'),
+  btn('إرسال مباشر للمتجر (رابط الصورة)',()=>wa(text)));
+}
 function addCart(p){const i=cart.find(x=>x.id===p.id);i?i.n++:cart.push({id:p.id,n:1});saveCart()}
-const actions=p=>p.out?[el('p',{textContent:'غير متوفر حالياً'})]:[btn('أضف إلى السلة',()=>addCart(p),'main'),btn('اطلب عبر واتساب',()=>wa(`مرحباً، أريد طلب: ${p.name} بسعر ${money(p.price)}`))];
+const actions=p=>p.out?[el('p',{textContent:'غير متوفر حالياً'})]:[btn('أضف إلى السلة',()=>addCart(p),'main'),btn('اطلب عبر واتساب',()=>order(`مرحباً، أريد طلب: ${p.name} بسعر ${money(p.price)}`,[p]))];
 
 function render(){
  const q=$('#q').value.trim(),c=$('#cat').value,s=$('#sort').value;
@@ -69,7 +83,7 @@ function showCart(){
  const total=items.reduce((t,i)=>t+i.n*i.p.price,0);
  const rows=items.map(i=>el('div',{className:'row'},`${i.p.name} × ${i.n} = ${money(i.n*i.p.price)}`,btn('إزالة',()=>{cart=cart.filter(x=>x.id!==i.id);saveCart();showCart()})));
  const f=el('form',{},field('الاسم','n','','text',{required:true}),field('المحافظة','g','','text',{required:true}),field('رقم الهاتف','t','','tel',{required:true}),field('العنوان','a'),el('button',{textContent:'إرسال الطلب عبر واتساب',className:'main'}));
- f.onsubmit=e=>{e.preventDefault();const v=f.elements;wa(`طلب جديد\n${items.map(i=>`- ${i.p.name} × ${i.n}: ${money(i.n*i.p.price)}`).join('\n')}\nالمجموع: ${money(total)} (بدون التوصيل)\nالاسم: ${v.n.value}\nالمحافظة: ${v.g.value}\nالهاتف: ${v.t.value}\nالعنوان: ${v.a.value}`)};
+ f.onsubmit=e=>{e.preventDefault();const v=f.elements;order(`طلب جديد\n${items.map(i=>`- ${i.p.name} × ${i.n}: ${money(i.n*i.p.price)}`).join('\n')}\nالمجموع: ${money(total)} (بدون التوصيل)\nالاسم: ${v.n.value}\nالمحافظة: ${v.g.value}\nالهاتف: ${v.t.value}\nالعنوان: ${v.a.value}`,items.map(i=>i.p))};
  open(el('h3',{textContent:'السلة'}),...rows,el('b',{textContent:'المجموع: '+money(total)}),el('p',{textContent:info.delivery?'التوصيل: '+info.delivery:''}),f);
 }
 const shrink=(file,w)=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>{const s=Math.min(1,w/i.width),c=el('canvas',{width:i.width*s,height:i.height*s});c.getContext('2d').drawImage(i,0,0,c.width,c.height);ok(c.toDataURL('image/jpeg',.72))};i.onerror=()=>no(Error('تعذّر قراءة الصورة'));i.src=URL.createObjectURL(file)});
@@ -108,7 +122,8 @@ $('#authBtn').onclick=()=>auth.currentUser?signOut(auth):login();
 onAuthStateChanged(auth,async u=>{
  admin=false;if(u)try{admin=(await get(ref(rt,'admins/'+u.uid))).val()===true}catch{}
  $('#authBtn').textContent=u?'تسجيل الخروج':'تسجيل الدخول';$('#addBtn').hidden=$('#setBtn').hidden=!admin;render()});
-onValue(ref(rt,'products'),s=>{products=Object.entries(s.val()||{}).map(([id,d])=>({...d,id}));render()},fail);
+onValue(ref(rt,'products'),s=>{products=Object.entries(s.val()||{}).map(([id,d])=>({...d,id}));render();
+ const want=products.find(p=>p.id===new URLSearchParams(location.search).get('p'));if(want&&!window.linked){window.linked=true;details(want)}},fail);
 onValue(ref(rt,'settings'),s=>{info=s.val()||{};$('#foot').textContent=Object.entries(INFO).filter(([k])=>info[k]).map(([k,l])=>l+': '+info[k]).join('\n')});
 saveCart();
 </script></body></html>
